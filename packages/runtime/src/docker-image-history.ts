@@ -26,39 +26,60 @@ export async function readImageLayerHistory(
   const records = new Map<string, Metadata>();
   const histories = new Map<string, readonly boolean[]>();
   let unreadable = false;
-  const parser = new Parser({
-    strict: true,
-    onReadEntry: (entry) => {
-      const digest = /^(?:blobs\/sha256\/)?([a-f0-9]{64})(?:\.json)?$/u.exec(entry.path)?.[1];
-      if (digest === undefined || entry.size > 1_048_576) {
-        entry.resume();
+  const parser = new Parser({ strict: true });
+  let current: {
+    readonly digest: string;
+    readonly body: BoundedOutput;
+    readonly decoder: StringDecoder;
+  } | null = null;
+  const drain = () => {
+    while (true) {
+      let event: ReturnType<typeof parser.next>;
+      try {
+        event = parser.next();
+      } catch {
+        unreadable = true;
         return;
       }
-      const body = new BoundedOutput(1_048_576);
-      const decoder = new StringDecoder("utf8");
-      entry.on("data", (chunk: Buffer) => body.append(decoder.write(chunk)));
-      entry.on("end", () => {
+      if (event === undefined || event.type === "end") return;
+      if (event.type === "entry") {
+        const digest = /^(?:blobs\/sha256\/)?([a-f0-9]{64})(?:\.json)?$/u.exec(
+          event.entry.path,
+        )?.[1];
+        if (digest === undefined || event.entry.size > 1_048_576) {
+          event.entry.ignore = true;
+          current = null;
+        } else {
+          current = {
+            digest,
+            body: new BoundedOutput(1_048_576),
+            decoder: new StringDecoder("utf8"),
+          };
+        }
+      } else if (event.type === "body") {
+        if (current !== null) current.body.append(current.decoder.write(event.data));
+      } else if (event.type === "entryEnd") {
+        if (current === null) continue;
+        const { digest, body, decoder } = current;
+        current = null;
         body.append(decoder.end());
         let value: unknown;
         try {
           value = JSON.parse(body.value);
         } catch {
-          return;
+          continue;
         }
         const parsed = metadata.safeParse(value);
-        if (!parsed.success) return;
+        if (!parsed.success) continue;
         records.set(`sha256:${digest}`, parsed.data);
         for (const image of images) {
           if (histories.has(image.id)) continue;
           const history = findHistory(records, image.id, image.layers);
           if (history !== undefined) histories.set(image.id, history);
         }
-      });
-    },
-  });
-  parser.on("error", () => {
-    unreadable = true;
-  });
+      }
+    }
+  };
   try {
     await owner.run(["image", "save", ...images.map((image) => image.id)], {
       deadline: "transfer",
@@ -66,13 +87,17 @@ export async function readImageLayerHistory(
       stdout: {
         kind: "bytes",
         onChunk: (chunk) => {
-          parser.write(chunk);
+          parser.push(chunk);
+          drain();
           if (unreadable || histories.size === images.length) return "stop";
           return undefined;
         },
       },
     });
-    if (histories.size !== images.length) parser.end();
+    if (!unreadable && histories.size !== images.length) {
+      parser.end();
+      drain();
+    }
   } catch (error) {
     if (owner.signal.aborted) throw error;
     if (!(error instanceof DockerDeadlineError && error.kind === "transfer")) throw error;
