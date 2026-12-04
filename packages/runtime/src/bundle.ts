@@ -156,12 +156,11 @@ export async function packAutomation(
     [...includedFiles],
   );
 
-  const chunks: Buffer[] = [];
+  const chunks: Uint8Array[] = [];
   let byteSize = 0;
-  for await (const chunk of tarStream as AsyncIterable<Buffer>) {
+  for await (const chunk of tarStream) {
     byteSize += chunk.length;
     if (byteSize > maxBundleBytes) {
-      tarStream.destroy();
       throw new BundleTooLargeError(byteSize, maxBundleBytes);
     }
     chunks.push(chunk);

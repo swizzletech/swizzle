@@ -7,14 +7,14 @@ packages:
 catalog:
   "@opentelemetry/api": ^1.10.0
   # Held on 26: the types follow the Node that mise.toml and the images run.
-  "@types/node": ^26.6.6
+  "@types/node": ^26.6.11
   "@types/pg": ^8.23.1
-  bullmq: ^6.7.8
+  bullmq: ^6.7.10
   fast-check: ^4.11.0
   fastify: ^5.12.8
   pg: ^8.23.1
   pino: ^10.4.0
-  tar: ^7.5.23
+  tar: ^8.1.0
   tsx: ^4.23.15
   # Held on 6: TypeScript 7.0 lacks the compiler APIs dependency-cruiser needs.
   # dependency-cruiser 18.9 supports the native compiler API from TypeScript 7.1.

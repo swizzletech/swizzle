@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { Parser } from "tar";
+import { entries as tarEntries } from "tar";
 import { containerLimitArguments } from "./container-limits.js";
 import { DockerScope, sandboxProcessLabel, stackLabel, workerLabel } from "./docker-cli.js";
 import { getErrorMessage } from "./errors.js";
@@ -74,20 +74,12 @@ export async function inspectRunnerImage(request: RunnerImageRequest): Promise<R
       throw error;
     }
     let record = "";
-    const parser = new Parser({
-      onReadEntry: (entry) => {
-        if (entry.path === "runner-tools.json" && entry.type === "File") {
-          entry.on("data", (chunk: Buffer) => {
-            record += chunk.toString("utf8");
-          });
-        } else entry.resume();
-      },
-    });
-    await new Promise<void>((resolve, reject) => {
-      parser.once("end", resolve);
-      parser.once("error", reject);
-      parser.end(Buffer.concat(chunks));
-    });
+    for await (const entry of tarEntries(chunks)) {
+      if (entry.path === "runner-tools.json" && entry.type === "File") {
+        record = await entry.text();
+        break;
+      }
+    }
     return {
       id: request.id,
       result: {

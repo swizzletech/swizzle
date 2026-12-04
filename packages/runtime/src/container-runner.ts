@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { create as tarCreate } from "tar";
 import { BoundedOutput } from "./bounded-output.js";
 import { DockerScope, dockerCliEnvironment, withLocalDockerStack } from "./docker-cli.js";
@@ -328,7 +329,9 @@ async function executeInSandbox(input: {
     startError: (error) => containerError("Could not invoke the container runtime", error),
     inputError: (error) => containerError("Could not send the run inputs to the container", error),
     sendInput: (stdin, fail) => {
-      const archive = tarCreate({ cwd: input.inputDirectory, portable: true }, ["."]);
+      const archive = Readable.from(
+        tarCreate({ cwd: input.inputDirectory, portable: true }, ["."]),
+      );
       archive.on("error", (error: unknown) =>
         fail(containerError("Could not pack the run inputs", error)),
       );
