@@ -3,6 +3,16 @@
 Each release lists changes for people who run Swizzle and write automations.
 Versions follow Semantic Versioning. Tags use `vX.Y.Z`; pre-releases use `X.Y.Z-rc.N`.
 
+## 1.4.1
+
+### Changed
+
+- Dependencies are updated within their existing major versions, including Claude Code 2.1.336 and Codex 0.173.0 in the runner image.
+
+### Security
+
+- Upgraded `tar` to 8.1.0, resolving seven high-severity advisories against `tar` 7.5.x (`CVE-2026-140241`, `CVE-2026-140245`, and `CVE-2026-140248` through `CVE-2026-140252`), and updated archive packing, extraction, and inspection to `tar` 8.
+
 ## 1.4.0
 
 ### Added

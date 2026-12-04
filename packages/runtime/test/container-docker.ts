@@ -105,7 +105,7 @@ exit 0
       const names: string[] = [];
       await listTar({
         file: path.join(bin, "inputs.tar"),
-        onReadEntry: (entry) => names.push(entry.path),
+        onEntry: (entry) => names.push(entry.path),
       });
       return names.filter((name) => name !== "./").sort();
     },

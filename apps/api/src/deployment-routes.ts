@@ -1,8 +1,6 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
 import { normalizeWebhookPath } from "@swizzle/config";
 import { ENVIRONMENT_NAME_PATTERN } from "@swizzle/db/postgres";
 import { AutomationRuntimeError } from "@swizzle/runtime";
@@ -199,13 +197,15 @@ async function withUploadedAutomation<T>(
   const tempDirectory = await mkdtemp(path.join(os.tmpdir(), "swizzle-deploy-"));
   try {
     try {
-      const extract = tarExtract({
+      await tarExtract({
         cwd: tempDirectory,
-        filter: createBundleEntryFilter((error) => extract.abort(error)),
+        filter: createBundleEntryFilter((error) => {
+          throw error;
+        }),
+        input: bundle,
         preservePaths: false,
         strict: true,
       });
-      await pipeline(Readable.from(bundle), extract);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new AutomationRuntimeError(

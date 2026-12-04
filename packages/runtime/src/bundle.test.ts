@@ -1,7 +1,5 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { Readable } from "node:stream";
-import { createGunzip } from "node:zlib";
 import { list as tarList } from "tar";
 import { describe, expect, it } from "vitest";
 import { temporaryDirectory } from "../../../test/support.js";
@@ -19,14 +17,7 @@ async function createTempFixture(): Promise<string> {
 
 async function listTarEntries(bundle: Buffer): Promise<string[]> {
   const entries: string[] = [];
-  await new Promise<void>((resolve, reject) => {
-    const parser = tarList({ onentry: (entry) => entries.push(entry.path) });
-    Readable.from([bundle])
-      .pipe(createGunzip())
-      .pipe(parser)
-      .on("finish", resolve)
-      .on("error", reject);
-  });
+  await tarList({ input: bundle, onEntry: (entry) => entries.push(entry.path) });
   return entries.toSorted();
 }
 
